@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Real FPS Shooter</title>
+
+<style>
+body { margin:0; overflow:hidden; background:black; font-family:Arial; }
+
+#menu {
+  position:absolute;
+  top:50%; left:50%;
+  transform:translate(-50%,-50%);
+  text-align:center;
+  color:white;
+}
+
+button {
+  padding:15px 30px;
+  font-size:22px;
+  cursor:pointer;
+}
+
+#hud {
+  position:absolute;
+  top:10px;
+  left:10px;
+  color:white;
+  display:none;
+}
+
+#crosshair {
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:10px;
+  height:10px;
+  background:white;
+  transform:translate(-50%,-50%);
+  display:none;
+  border-radius:50%;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+  <h1 style="color:cyan;">FPS SHOOTER</h1>
+  <button onclick="startGame()">START</button>
+</div>
+
+<div id="hud">WASD Move | Click Shoot | Mouse Look</div>
+<div id="crosshair"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+
+let scene, camera, renderer;
+let enemies = [];
+let raycaster = new THREE.Raycaster();
+let mouse = new THREE.Vector2();
+let started = false;
+
+const keys = {};
+
+function startGame(){
+
+  document.getElementById("menu").style.display = "none";
+  document.getElementById("hud").style.display = "block";
+  document.getElementById("crosshair").style.display = "block";
+
+  started = true;
+
+  init();
+  animate();
+
+  document.body.requestPointerLock();
+}
+
+function init(){
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x111111);
+
+  camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+
+  renderer = new THREE.WebGLRenderer();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  // LIGHT
+  const light = new THREE.DirectionalLight(0xffffff, 1);
+  light.position.set(10,20,10);
+  scene.add(light);
+  scene.add(new THREE.AmbientLight(0x404040));
+
+  // FLOOR
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(200,200),
+    new THREE.MeshPhongMaterial({color:0x222222})
+  );
+  floor.rotation.x = -Math.PI/2;
+  scene.add(floor);
+
+  // ENEMIES (HUMAN STYLE)
+  for(let i=0;i<20;i++){
+
+    const enemy = new THREE.Group();
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(2,3,1),
+      new THREE.MeshPhongMaterial({color:0xff4444})
+    );
+    body.position.y = 3;
+    enemy.add(body);
+
+    const head = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5,1.5,1.5),
+      new THREE.MeshPhongMaterial({color:0xffcc99})
+    );
+    head.position.y = 5.5;
+    enemy.add(head);
+
+    enemy.position.set(
+      (Math.random()-0.5)*100,
+      0,
+      (Math.random()-0.5)*100
+    );
+
+    scene.add(enemy);
+    enemies.push(enemy);
+  }
+
+  camera.position.set(0,3,10);
+
+  // KEYBOARD
+  window.addEventListener("keydown", e=>{
+    keys[e.key.toLowerCase()] = true;
+  });
+
+  window.addEventListener("keyup", e=>{
+    keys[e.key.toLowerCase()] = false;
+  });
+
+  // MOUSE LOOK
+  document.addEventListener("mousemove",(e)=>{
+    if(document.pointerLockElement === document.body){
+      camera.rotation.y -= e.movementX * 0.002;
+      camera.rotation.x -= e.movementY * 0.002;
+    }
+  });
+
+  // SHOOT
+  document.addEventListener("click", shoot);
+
+  window.addEventListener("resize", ()=>{
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+function move(){
+
+  const speed = 0.25;
+
+  if(keys["w"]) camera.position.x -= Math.sin(camera.rotation.y)*speed,
+                 camera.position.z -= Math.cos(camera.rotation.y)*speed;
+
+  if(keys["s"]) camera.position.x += Math.sin(camera.rotation.y)*speed,
+                 camera.position.z += Math.cos(camera.rotation.y)*speed;
+
+  if(keys["a"]) camera.position.x -= Math.sin(camera.rotation.y+Math.PI/2)*speed,
+                 camera.position.z -= Math.cos(camera.rotation.y+Math.PI/2)*speed;
+
+  if(keys["d"]) camera.position.x += Math.sin(camera.rotation.y+Math.PI/2)*speed,
+                 camera.position.z += Math.cos(camera.rotation.y+Math.PI/2)*speed;
+}
+
+function shoot(){
+
+  raycaster.setFromCamera(new THREE.Vector2(0,0), camera);
+
+  const hits = raycaster.intersectObjects(scene.children, true);
+
+  for(let h of hits){
+
+    let obj = h.object;
+
+    while(obj){
+
+      if(enemies.includes(obj.parent)){
+
+        scene.remove(obj.parent);
+        enemies = enemies.filter(e => e !== obj.parent);
+
+        return;
+      }
+
+      obj = obj.parent;
+    }
+  }
+}
+
+function animate(){
+
+  if(!started) return;
+
+  requestAnimationFrame(animate);
+
+  move();
+
+  enemies.forEach(e=>{
+    e.rotation.y += 0.01;
+  });
+
+  renderer.render(scene,camera);
+}
+
+</script>
+
+</body>
+</html>
